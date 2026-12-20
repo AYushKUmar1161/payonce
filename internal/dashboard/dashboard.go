@@ -67,7 +67,8 @@ type recent struct {
 
 // Limits for a public demo, where strangers share one small server.
 const (
-	demoRate     = 40                     // payments per second
+	demoRate     = 10                     // payments per second: what a free host keeps up with
+	demoBurst    = 100                    // payments per press of the burst button
 	demoCrash    = 0.05                   // highest crash rate
 	demoIdle     = 3 * time.Minute        // traffic stops this long after the last change
 	demoEvents   = 30_000                 // then the ledger starts again
@@ -282,10 +283,9 @@ func (s *server) traffic(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) burst(w http.ResponseWriter, r *http.Request) {
-	const n = 500
-	limit := int64(10_000)
+	n, limit := 500, int64(10_000)
 	if s.demo {
-		limit = demoInFlight
+		n, limit = demoBurst, demoInFlight
 	}
 	if s.app.Sim.InFlight() > limit {
 		api.Fail(w, http.StatusTooManyRequests, "Let the current deliveries finish first.")

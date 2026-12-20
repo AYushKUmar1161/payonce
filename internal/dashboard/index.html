@@ -225,7 +225,7 @@ $("kill-all").onclick = () => call("/demo/kill", { all: true });
 function render(s) {
   last = s;
   const a = s.audit, c = s.counts;
-  if (s.demo && $("demo-note").hidden) { $("demo-note").hidden = false; $("rate").max = 40; $("crash").max = 5; }
+  if (s.demo && $("demo-note").hidden) { $("demo-note").hidden = false; $("rate").max = 10; $("crash").max = 5; $("burst").textContent = "Send 100 payments"; }
   if (Date.now() > saving) { settings = { ...s.traffic, crash_rate: s.crash_rate }; showSettings(); }
 
   $("verdict").classList.toggle("bad", !a.ok);

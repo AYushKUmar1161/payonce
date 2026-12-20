@@ -2,6 +2,8 @@
 
 A double-entry payment ledger in Go and Postgres that keeps the books exactly right while its worker processes are killed mid-transaction and its webhooks arrive twice, late and out of order.
 
+**Live demo: https://payonce-89oa.onrender.com** (a free server, so the first visit can take a minute to wake it).
+
 The dashboard lets you try to break it: raise the crash rate, kill every worker, duplicate and shuffle the deliveries, and watch an independent audit recompute the books.
 
 ![The dashboard during a crash run: 55 worker processes lost, and debits minus credits still at zero](docs/dashboard.jpg)
@@ -22,7 +24,7 @@ With Docker: `docker compose up --build`. With your own Postgres: set `DATABASE_
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/AYushKUmar1161/payonce)
 
-`Dockerfile.demo` puts PayOnce and a throwaway Postgres in one container, so it runs on any host that accepts a Dockerfile. It starts `serve -demo`, which is meant for strangers: the controls are capped and spaced out, forgotten traffic stops after three minutes, the ledger starts again when it fills up, and the API secrets are random unless you set them.
+`Dockerfile.demo` puts PayOnce and a throwaway Postgres in one container, so it runs on any host that accepts a Dockerfile. It starts `serve -demo`, which is meant for strangers: the controls are capped to what a free server keeps up with and spaced out, forgotten traffic stops after three minutes, the ledger starts again when it fills up, and the API secrets are random unless you set them.
 
 ## The proof
 
