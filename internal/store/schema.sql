@@ -125,6 +125,8 @@ CREATE TABLE IF NOT EXISTS chaos (
     crash_rate double precision NOT NULL DEFAULT 0 CHECK (crash_rate BETWEEN 0 AND 0.5),
     only_point text -- crash only here when set; otherwise at a random point
 );
+-- Databases created before this column existed.
+ALTER TABLE chaos ADD COLUMN IF NOT EXISTS only_point text;
 INSERT INTO chaos DEFAULT VALUES ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------- the outside world

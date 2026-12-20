@@ -317,6 +317,18 @@ func TestSuspiciousWebhooks(t *testing.T) {
 	}
 }
 
+// Starting a newer version on an older database must bring its schema up to date.
+func TestMigrateUpgradesOldDatabase(t *testing.T) {
+	a := start(t, 1, 0)
+	exec(t, a, "ALTER TABLE chaos DROP COLUMN only_point")
+	for range 2 { // running it again must be harmless
+		if err := store.Migrate(context.Background(), a.DB); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(t, a, "UPDATE chaos SET only_point = NULL")
+}
+
 func TestDatabaseRefusesBadPostings(t *testing.T) {
 	a := start(t, 1, 0)
 	deliver(t, a, ledger.Event{ID: "e", Kind: ledger.Captured, PaymentID: "p", MerchantID: "m", Amount: 10_000}, true)

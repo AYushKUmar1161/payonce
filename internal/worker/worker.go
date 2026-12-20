@@ -120,6 +120,8 @@ func (w *worker) readChaos(ctx context.Context) {
 	var c chaos
 	if err := w.db.QueryRow(ctx, "SELECT crash_rate, coalesce(only_point, '') FROM chaos").Scan(&c.rate, &c.only); err == nil {
 		w.chaos.Store(&c)
+	} else if ctx.Err() == nil {
+		log.Printf("worker %d: reading chaos settings: %v", os.Getpid(), err)
 	}
 }
 

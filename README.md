@@ -4,6 +4,8 @@ A double-entry payment ledger in Go and Postgres that keeps the books exactly ri
 
 The dashboard lets you try to break it: raise the crash rate, kill every worker, duplicate and shuffle the deliveries, and watch an independent audit recompute the books.
 
+![The dashboard during a crash run: 55 worker processes lost, and debits minus credits still at zero](docs/dashboard.jpg)
+
 ## Run it
 
 You need Go 1.25 or newer. Nothing else: the first run downloads a private Postgres into `~/.payonce`.
