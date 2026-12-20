@@ -92,7 +92,7 @@ func New(demo bool) func(context.Context, *app.App) http.Handler {
 
 func handler(ctx context.Context, a *app.App, demo bool) http.Handler {
 	s := &server{app: a, demo: demo}
-	s.touched.Store(time.Now().UnixNano())
+	s.touched.Store(time.Now().Add(-demoPause).UnixNano()) // so the first press is not refused
 	go s.refresh(ctx)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
