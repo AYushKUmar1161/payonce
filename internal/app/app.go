@@ -33,6 +33,7 @@ type App struct {
 	Sim  *sim.Sim
 	Sup  *supervisor.Supervisor
 	URL  string
+	Full chan struct{} // closed when a public demo wants an empty ledger
 	stop func()
 }
 
@@ -57,7 +58,7 @@ func Start(parent context.Context, cfg Config) (*App, error) {
 		return nil, err
 	}
 	_, port, _ := net.SplitHostPort(main.Addr().String())
-	a := &App{DB: db, URL: "http://127.0.0.1:" + port}
+	a := &App{DB: db, URL: "http://127.0.0.1:" + port, Full: make(chan struct{})}
 	if err := a.SetCrashRate(parent, cfg.CrashRate); err != nil {
 		main.Close()
 		bank.Close()

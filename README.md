@@ -18,6 +18,12 @@ Open http://localhost:8090, start the traffic, and kill some workers. Add `-fres
 
 With Docker: `docker compose up --build`. With your own Postgres: set `DATABASE_URL`.
 
+## Host a public demo
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/AYushKUmar1161/payonce)
+
+`Dockerfile.demo` puts PayOnce and a throwaway Postgres in one container, so it runs on any host that accepts a Dockerfile. It starts `serve -demo`, which is meant for strangers: the controls are capped and spaced out, forgotten traffic stops after three minutes, the ledger starts again when it fills up, and the API secrets are random unless you set them.
+
 ## The proof
 
 ```
@@ -97,7 +103,7 @@ A test corrupts the books in five ways and confirms that the audit reports each 
 
 - The provider and the bank are simulators. This is a demonstration, not something to put real money through.
 - The payout guarantee depends on the bank honouring idempotency keys, as it does for anyone.
-- The dashboard controls have no login. Keep them on localhost.
+- The dashboard controls have no login. Keep them on localhost, or use `-demo`.
 - The tests kill workers, not Postgres or the API process. Surviving those rests on Postgres durability and provider retries.
 - An event whose content reliably crashed a worker would be retried for ever. Ordinary errors stop after 12 tries.
 - A merchant can withdraw money before it is settled, and a refund after a payout can leave a negative balance.

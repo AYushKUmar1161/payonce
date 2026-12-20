@@ -75,6 +75,9 @@ func Run(ctx context.Context) error {
 
 	db, err := store.Open(ctx, os.Getenv("DATABASE_URL"), concurrency+3)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil // told to stop while still starting up
+		}
 		return err
 	}
 	defer db.Close()

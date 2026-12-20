@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
@@ -76,7 +77,12 @@ func config(dsn string, workers int) (app.Config, error) {
 
 func serve(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	addr := fs.String("addr", "127.0.0.1:8090", "address to listen on")
+	listen := "127.0.0.1:8090"
+	if p := os.Getenv("PORT"); p != "" { // set by hosting platforms
+		listen = ":" + p
+	}
+	addr := fs.String("addr", listen, "address to listen on")
+	demo := fs.Bool("demo", false, "safe to expose publicly: limits the controls and resets the ledger as it fills")
 	workers := fs.Int("workers", 4, "number of worker processes")
 	fresh := fs.Bool("fresh", false, "start with an empty ledger (private Postgres only)")
 	_ = fs.Parse(args)
@@ -100,16 +106,31 @@ func serve(ctx context.Context, args []string) error {
 	}
 	cfg.Addr = *addr
 	cfg.Traffic = sim.Traffic{Rate: 20, DuplicateRate: 0.3, Shuffle: true}
-	cfg.Dashboard = dashboard.Handler
-	a, err := app.Start(ctx, cfg)
-	if err != nil {
-		return err
+	cfg.Dashboard = dashboard.New(*demo)
+	if *demo {
+		// The development defaults are published in the source code.
+		cfg.WebhookSecret = env("PAYONCE_WEBHOOK_SECRET", rand.Text())
+		cfg.APIKey = env("PAYONCE_API_KEY", rand.Text())
 	}
-	defer a.Stop()
-	log.Printf("PayOnce is running at %s", a.URL)
-	<-ctx.Done()
-	log.Print("stopping")
-	return nil
+	for {
+		a, err := app.Start(ctx, cfg)
+		if err != nil {
+			return err
+		}
+		log.Printf("PayOnce is running at %s", a.URL)
+		select {
+		case <-ctx.Done():
+			log.Print("stopping")
+			a.Stop()
+			return nil
+		case <-a.Full:
+			log.Print("demo ledger is full, starting a new one")
+			a.Stop()
+			if err := store.Clear(ctx, dsn); err != nil {
+				return err
+			}
+		}
+	}
 }
 
 func torture(ctx context.Context, args []string) error {

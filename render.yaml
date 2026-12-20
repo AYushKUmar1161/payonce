@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: payonce
+    runtime: docker
+    dockerfilePath: ./Dockerfile.demo
+    plan: free
+    healthCheckPath: /healthz

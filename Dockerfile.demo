@@ -1,0 +1,16 @@
+# One container with its own Postgres, for hosting the public demo. The data is
+# throwaway: it disappears when the container is replaced.
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /payonce ./cmd/payonce
+
+FROM postgres:17-alpine
+COPY --from=build /payonce /usr/local/bin/payonce
+COPY demo.sh /usr/local/bin/demo.sh
+USER postgres
+ENV PORT=8090
+EXPOSE 8090
+ENTRYPOINT ["sh", "/usr/local/bin/demo.sh"]

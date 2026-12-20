@@ -51,6 +51,7 @@ button.danger { color: var(--bad); border-color: currentColor; }
 .controls input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); height: 28px; margin: 0; }
 .controls output { font-weight: 600; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#demo-note { margin: -6px 0 16px; max-width: 75ch; }
 .check { display: flex; gap: 8px; align-items: center; min-height: 40px; margin-left: auto; font-size: 14px; }
 .check input { accent-color: var(--accent); width: 18px; height: 18px; }
 #message { color: var(--bad); font-size: 14px; } #message:empty { display: none; }
@@ -112,6 +113,7 @@ dialog h2 { margin: 0; overflow-wrap: anywhere; }
 
   <section class="card">
     <h2>Try to break it</h2>
+    <p class="note" id="demo-note" hidden>This is a shared demo with simulated money: everyone sees and controls the same ledger. Traffic stops after three quiet minutes, and the ledger starts again when it fills up.</p>
     <div class="controls">
       <label>Payments per second <output id="rate-out"></output><input type="range" id="rate" min="1" max="200"></label>
       <label>Events delivered twice or more <output id="dup-out"></output><input type="range" id="dup" min="0" max="90" step="5"></label>
@@ -223,6 +225,7 @@ $("kill-all").onclick = () => call("/demo/kill", { all: true });
 function render(s) {
   last = s;
   const a = s.audit, c = s.counts;
+  if (s.demo && $("demo-note").hidden) { $("demo-note").hidden = false; $("rate").max = 40; $("crash").max = 5; }
   if (Date.now() > saving) { settings = { ...s.traffic, crash_rate: s.crash_rate }; showSettings(); }
 
   $("verdict").classList.toggle("bad", !a.ok);

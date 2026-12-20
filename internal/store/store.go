@@ -60,10 +60,30 @@ func Server(databaseURL string) (string, func(), error) {
 		Encoding("UTF8").Locale("C").
 		StartParameters(map[string]string{"max_connections": "200", "listen_addresses": "127.0.0.1"}).
 		StartTimeout(60 * time.Second).Logger(io.Discard))
+	if _, err := os.Stat(filepath.Join(root, "data", "PG_VERSION")); err == nil {
+		markExtracted(root) // these binaries have already created a database
+	}
 	if err := pg.Start(); err != nil {
+		if ping(dsn) == nil { // another copy of PayOnce won the race to start it
+			return dsn, func() {}, nil
+		}
 		return "", nil, fmt.Errorf("start embedded postgres: %w", err)
 	}
+	markExtracted(root)
 	return dsn, func() { _ = pg.Stop() }, nil
+}
+
+// markExtracted stops the library from unpacking Postgres again on every start.
+// It looks for a file called pg_ctl, which on Windows is pg_ctl.exe, so it never
+// finds it, and overwriting the files fails if anything has one of them open.
+func markExtracted(root string) {
+	bin := filepath.Join(root, "pg17", "bin")
+	if _, err := os.Stat(filepath.Join(bin, "pg_ctl.exe")); err != nil {
+		return
+	}
+	if f, err := os.OpenFile(filepath.Join(bin, "pg_ctl"), os.O_CREATE, 0o644); err == nil {
+		f.Close()
+	}
 }
 
 func portOpen() bool {
@@ -123,6 +143,18 @@ func DropDatabase(ctx context.Context, serverURL, name string) error {
 	}
 	defer c.Close(ctx)
 	_, err = c.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
+	return err
+}
+
+// Clear empties the ledger. Nothing else may be using the database: entries are
+// append-only for everyone, and this is only for resetting a public demo.
+func Clear(ctx context.Context, dsn string) error {
+	c, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer c.Close(ctx)
+	_, err = c.Exec(ctx, "TRUNCATE accounts, ledger_tx, entries, payments, inbox, payouts, provider.events, bank.transfers")
 	return err
 }
 

@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,6 +27,7 @@ import (
 var page []byte
 
 type snapshot struct {
+	Demo      bool                `json:"demo"`
 	Now       time.Time           `json:"now"`
 	Audit     audit.Report        `json:"audit"`
 	Workers   []supervisor.Status `json:"workers"`
@@ -63,20 +65,47 @@ type recent struct {
 	At        time.Time `json:"at"`
 }
 
+// Limits for a public demo, where strangers share one small server.
+const (
+	demoRate     = 40                     // payments per second
+	demoCrash    = 0.05                   // highest crash rate
+	demoIdle     = 3 * time.Minute        // traffic stops this long after the last change
+	demoEvents   = 30_000                 // then the ledger starts again
+	demoViewers  = 200                    // open dashboards
+	demoInFlight = 3000                   // deliveries on their way before a burst is refused
+	demoPause    = 300 * time.Millisecond // between button presses, for everyone together
+)
+
 type server struct {
-	app *app.App
-	mu  sync.RWMutex
-	raw []byte
+	app     *app.App
+	demo    bool
+	viewers atomic.Int64
+	touched atomic.Int64 // unix nanoseconds of the last accepted button press
+	mu      sync.RWMutex
+	raw     []byte
 }
 
-func Handler(ctx context.Context, a *app.App) http.Handler {
-	s := &server{app: a}
+// New returns the function that builds the dashboard for an app.
+func New(demo bool) func(context.Context, *app.App) http.Handler {
+	return func(ctx context.Context, a *app.App) http.Handler { return handler(ctx, a, demo) }
+}
+
+func handler(ctx context.Context, a *app.App, demo bool) http.Handler {
+	s := &server{app: a, demo: demo}
+	s.touched.Store(time.Now().UnixNano())
 	go s.refresh(ctx)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'")
 		_, _ = w.Write(page)
+	})
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		if err := a.DB.Ping(r.Context()); err != nil {
+			api.Fail(w, http.StatusServiceUnavailable, "database unreachable")
+			return
+		}
+		api.JSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("GET /demo/stream", s.stream)
 	mux.HandleFunc("GET /demo/trace/{ref}", s.trace)
@@ -90,8 +119,34 @@ func Handler(ctx context.Context, a *app.App) http.Handler {
 			api.Fail(w, http.StatusUnsupportedMediaType, "send application/json")
 			return
 		}
+		if r.Method == http.MethodPost && !s.mayPress() {
+			api.Fail(w, http.StatusTooManyRequests, "Someone else just pressed a button. Try again in a second.")
+			return
+		}
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// mayPress spaces out button presses in a public demo.
+func (s *server) mayPress() bool {
+	last, now := s.touched.Load(), time.Now().UnixNano()
+	if s.demo && now-last < int64(demoPause) {
+		return false
+	}
+	return s.touched.CompareAndSwap(last, now) || !s.demo
+}
+
+// tend keeps an unattended public demo small: it stops forgotten traffic and
+// asks for an empty ledger once this one is full.
+func (s *server) tend(snap snapshot) (full bool) {
+	crowded := snap.Counts.Events > demoEvents
+	idle := time.Since(time.Unix(0, s.touched.Load())) > demoIdle
+	if snap.Traffic.Running && (crowded || idle) {
+		t := snap.Traffic
+		t.Running = false
+		s.app.Sim.SetTraffic(t)
+	}
+	return crowded && !snap.Traffic.Running && (snap.InFlight == 0 || snap.Counts.Events > 2*demoEvents)
 }
 
 // refresh rebuilds the shared snapshot. One loop serves every viewer, and it
@@ -108,6 +163,10 @@ func (s *server) refresh(ctx context.Context) {
 			s.mu.Lock()
 			s.raw = b
 			s.mu.Unlock()
+			if s.demo && s.tend(snap) {
+				close(s.app.Full)
+				return
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -155,13 +214,20 @@ func (s *server) collect(ctx context.Context) (snapshot, error) {
 	if snap.Recent, err = pgx.CollectRows(rows, pgx.RowToStructByPos[recent]); err != nil {
 		return snap, err
 	}
+	snap.Demo = s.demo
 	snap.Now, snap.Traffic, snap.InFlight = time.Now(), s.app.Sim.Traffic(), s.app.Sim.InFlight()
 	snap.Workers, snap.Crashes, snap.Killed = s.app.Sup.Snapshot()
 	return snap, nil
 }
 
 func (s *server) stream(w http.ResponseWriter, r *http.Request) {
+	defer s.viewers.Add(-1)
+	if s.viewers.Add(1) > demoViewers && s.demo {
+		api.Fail(w, http.StatusServiceUnavailable, "too many viewers")
+		return
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Accel-Buffering", "no") // proxies must not hold events back
 	w.Header().Set("Cache-Control", "no-store")
 	rc := http.NewResponseController(w)
 	for {
@@ -200,6 +266,9 @@ func (s *server) traffic(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	if s.demo {
+		in.Rate, in.CrashRate = min(in.Rate, demoRate), min(in.CrashRate, demoCrash)
+	}
 	if err := in.Traffic.Validate(); err != nil || !(in.CrashRate >= 0 && in.CrashRate <= 0.5) {
 		api.Fail(w, http.StatusBadRequest, "a setting is out of range")
 		return
@@ -214,8 +283,12 @@ func (s *server) traffic(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) burst(w http.ResponseWriter, r *http.Request) {
 	const n = 500
-	if s.app.Sim.InFlight() > 10_000 {
-		api.Fail(w, http.StatusTooManyRequests, "let the current deliveries finish first")
+	limit := int64(10_000)
+	if s.demo {
+		limit = demoInFlight
+	}
+	if s.app.Sim.InFlight() > limit {
+		api.Fail(w, http.StatusTooManyRequests, "Let the current deliveries finish first.")
 		return
 	}
 	// The deliveries must outlive this request.

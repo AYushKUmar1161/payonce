@@ -21,3 +21,9 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go run ./cmd/payonce torture -payments 5000 -crash 0.01
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f Dockerfile.demo -t payonce-demo .
+      - run: sh demo-check.sh
