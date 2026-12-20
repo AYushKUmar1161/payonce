@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: payonce
+      POSTGRES_PASSWORD: payonce
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payonce"]
+      interval: 2s
+      retries: 20
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://payonce:payonce@db:5432/payonce?sslmode=disable
+    # Local only: the dashboard's controls have no login.
+    ports: ["127.0.0.1:8090:8090"]
+    depends_on:
+      db: { condition: service_healthy }
+volumes:
+  data:

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayOnce</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b6b4a'/%3E%3Cpath d='M8 12h16M8 20h16' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #eff4f1; --card: #fcfdfc; --ink: #13221b; --soft: #52645b; --rule: #d3dfd8;
+  --accent: #1b6b4a; --on-accent: #fff; --bad: #b3261e; --bad-bg: #fbeae8; --warn: #8a5300;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0e1512; --card: #151e1a; --ink: #e6eee9; --soft: #9db0a6; --rule: #2a3831;
+    --accent: #4cb387; --on-accent: #08130e; --bad: #ff8a80; --bad-bg: #3a1a18; --warn: #e6b162;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+main { max-width: 1160px; margin: 0 auto; padding: 28px 20px 64px; display: grid; gap: 20px; }
+h1, h2, p, ul { margin: 0; }
+h1 { font-size: 20px; letter-spacing: -.01em; }
+h2 { font-size: 15px; font-weight: 650; margin-bottom: 12px; }
+header p, .note { color: var(--soft); }
+.note { font-size: 13px; }
+header { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; }
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 20px; min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+
+#verdict { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px 40px; align-items: center; padding: 26px 28px; border-left: 6px solid var(--accent); }
+#verdict.bad { border-left-color: var(--bad); background: var(--bad-bg); }
+#difference { font-size: clamp(44px, 8vw, 76px); line-height: 1; font-weight: 650; letter-spacing: -.035em; margin: 6px 0 8px; }
+#verdict-text { font-weight: 650; color: var(--accent); }
+#verdict.bad #verdict-text { color: var(--bad); }
+dl { margin: 0; display: grid; grid-template-columns: 1fr auto; }
+dt, dd { padding: 7px 0; border-bottom: 1px solid var(--rule); margin: 0; }
+dt { color: var(--soft); } dd { text-align: right; font-weight: 600; }
+dl > :nth-last-child(-n+2) { border-bottom: 0; }
+
+button { font: inherit; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: 7px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+button:hover { border-color: var(--soft); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.danger { color: var(--bad); border-color: currentColor; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 32px; margin-bottom: 16px; }
+.controls label { display: grid; grid-template-columns: 1fr auto; font-size: 14px; }
+.controls input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); height: 28px; margin: 0; }
+.controls output { font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.check { display: flex; gap: 8px; align-items: center; min-height: 40px; margin-left: auto; font-size: 14px; }
+.check input { accent-color: var(--accent); width: 18px; height: 18px; }
+#message { color: var(--bad); font-size: 14px; } #message:empty { display: none; }
+
+#workers { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; }
+.worker { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; }
+.worker b { display: block; } .worker span { color: var(--soft); font-size: 13px; display: block; }
+.worker.dead { border-color: var(--bad); background: var(--bad-bg); }
+.worker.dead b { color: var(--bad); }
+#crashes { list-style: none; padding: 0; margin-top: 14px; font-size: 14px; height: 150px; overflow-y: auto; }
+#crashes li { display: grid; grid-template-columns: 74px 1fr; padding: 5px 0; border-top: 1px solid var(--rule); }
+#crashes time { color: var(--soft); }
+
+#chart { position: relative; } #chart svg { display: block; width: 100%; height: 190px; overflow: visible; }
+#tip { position: absolute; top: 0; pointer-events: none; background: var(--ink); color: var(--card); border-radius: 6px; padding: 5px 9px; font-size: 13px; white-space: nowrap; transform: translateX(-50%); }
+svg text { fill: var(--soft); font-size: 11px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 500; color: var(--soft); font-size: 13px; }
+th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rule); } th:last-child, td:last-child { padding-right: 0; }
+.num { text-align: right; white-space: nowrap; }
+tfoot td { font-weight: 650; border-bottom: 3px double var(--soft); }
+.scroll { overflow-x: auto; }
+#checks { list-style: none; padding: 0; } #checks li { display: grid; grid-template-columns: 74px 1fr; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+#checks li:last-child { border: 0; }
+.ok { color: var(--accent); font-weight: 650; } .fail { color: var(--bad); font-weight: 650; }
+.link { border: 0; padding: 4px 0; min-height: 28px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+
+dialog { border: 1px solid var(--rule); border-radius: 12px; background: var(--card); color: var(--ink); width: min(720px, calc(100vw - 32px)); max-height: 85vh; padding: 22px 24px; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog h3 { font-size: 14px; margin: 18px 0 6px; } dialog .row { justify-content: space-between; }
+dialog h2 { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .two, #verdict { grid-template-columns: minmax(0, 1fr); } .controls { grid-template-columns: minmax(0, 1fr); }
+  .check { margin-left: 0; } main { padding: 20px 14px 48px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PayOnce</h1>
+    <p>A payment ledger that stays correct while its workers are being killed.</p>
+  </header>
+
+  <section class="card" id="verdict" aria-label="Ledger verdict">
+    <div>
+      <p class="note">Debits minus credits, across every entry</p>
+      <div id="difference">…</div>
+      <p id="verdict-text" role="status">Connecting</p>
+    </div>
+    <dl>
+      <dt>Reported by the payment provider</dt><dd id="provider-total">–</dd>
+      <dt>Posted to the ledger</dt><dd id="ledger-total">–</dd>
+      <dt>Still on its way</dt><dd id="missing">–</dd>
+      <dt>Double counting avoided</dt><dd id="saved">–</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>Try to break it</h2>
+    <div class="controls">
+      <label>Payments per second <output id="rate-out"></output><input type="range" id="rate" min="1" max="200"></label>
+      <label>Events delivered twice or more <output id="dup-out"></output><input type="range" id="dup" min="0" max="90" step="5"></label>
+      <label>Jobs that crash their worker <output id="crash-out"></output><input type="range" id="crash" min="0" max="20" step="0.5"></label>
+    </div>
+    <div class="row">
+      <button class="primary" id="toggle">Start traffic</button>
+      <button id="burst">Send 500 payments</button>
+      <button class="danger" id="kill">Kill a worker</button>
+      <button class="danger" id="kill-all">Kill all workers</button>
+      <label class="check"><input type="checkbox" id="shuffle"> Deliver out of order</label>
+      <p id="message" role="alert"></p>
+    </div>
+  </section>
+
+  <div class="two">
+    <section class="card">
+      <h2>Events posted per second, last minute</h2>
+      <div id="chart"><svg role="img" aria-label="Events posted per second over the last minute"></svg><div id="tip" hidden></div></div>
+      <p class="note" id="chart-note"></p>
+    </section>
+    <section class="card">
+      <h2>Worker processes <span class="note" id="killed"></span></h2>
+      <div id="workers"></div>
+      <ul id="crashes" tabindex="0" aria-label="Worker deaths"></ul>
+    </section>
+  </div>
+
+  <div class="two">
+    <section class="card">
+      <h2>Independent audit</h2>
+      <ul id="checks"></ul>
+      <p class="note" id="audit-note"></p>
+    </section>
+    <section class="card">
+      <h2>Trial balance</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Account</th><th class="num">Debits</th><th class="num">Credits</th></tr></thead>
+        <tbody id="accounts"></tbody><tfoot id="totals"></tfoot>
+      </table></div>
+    </section>
+  </div>
+
+  <div class="two">
+    <section class="card">
+      <h2>Latest postings</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Reference</th><th>Type</th><th class="num">Amount</th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <h2>What arrived</h2>
+      <dl id="counts"></dl>
+    </section>
+  </div>
+</main>
+
+<dialog id="trace" aria-labelledby="trace-title">
+  <div class="row"><h2 id="trace-title"></h2><button id="trace-close">Close</button></div>
+  <div id="trace-body"></div>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const money = paise => inr.format(paise / 100);
+const num = n => n.toLocaleString("en-IN");
+const clock = t => new Date(t).toLocaleTimeString("en-GB");
+const account = id => id.startsWith("merchant:") ? "Owed to " + id.slice(9).replaceAll("_", " ")
+  : { gateway_clearing: "Held by provider", bank: "Bank", payouts_in_transit: "Payouts in transit", fee_revenue: "Fee revenue" }[id] || id;
+const html = (id, s) => { const el = $(id); if (el._s !== s) { el._s = s; el.innerHTML = s; } };
+
+let last = null, settings = null, saving = 0;
+
+async function call(path, body) {
+  $("message").textContent = "";
+  try {
+    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    if (!res.ok) throw new Error((await res.json()).error);
+  } catch (e) { $("message").textContent = e.message || "The server did not answer."; }
+}
+
+function showSettings() {
+  $("rate").value = settings.rate; $("rate-out").textContent = settings.rate;
+  $("dup").value = settings.duplicate_rate * 100; $("dup-out").textContent = Math.round(settings.duplicate_rate * 100) + "%";
+  $("crash").value = settings.crash_rate * 100; $("crash-out").textContent = +(settings.crash_rate * 100).toFixed(1) + "%";
+  $("shuffle").checked = settings.shuffle;
+  $("toggle").textContent = settings.running ? "Stop traffic" : "Start traffic";
+}
+let timer;
+function change(patch, now) {
+  if (!settings) return;
+  Object.assign(settings, patch); showSettings();
+  saving = Infinity; clearTimeout(timer);
+  timer = setTimeout(async () => { await call("/demo/traffic", settings); saving = Date.now() + 1500; }, now ? 0 : 200);
+}
+$("rate").oninput = e => change({ rate: +e.target.value });
+$("dup").oninput = e => change({ duplicate_rate: e.target.value / 100 });
+$("crash").oninput = e => change({ crash_rate: e.target.value / 100 });
+$("shuffle").onchange = e => change({ shuffle: e.target.checked }, true);
+$("toggle").onclick = () => change({ running: !settings?.running }, true);
+$("burst").onclick = async e => { e.target.disabled = true; await call("/demo/burst"); e.target.disabled = false; };
+$("kill").onclick = () => call("/demo/kill", { all: false });
+$("kill-all").onclick = () => call("/demo/kill", { all: true });
+
+function render(s) {
+  last = s;
+  const a = s.audit, c = s.counts;
+  if (Date.now() > saving) { settings = { ...s.traffic, crash_rate: s.crash_rate }; showSettings(); }
+
+  $("verdict").classList.toggle("bad", !a.ok);
+  $("difference").textContent = money(a.difference);
+  const text = !a.ok ? "The audit found a problem"
+    : a.events_missing + a.payouts_pending > 0 ? "The books balance, with work still in progress"
+    : c.events ? "The books balance and everything is posted" : "The books are empty. Send some payments.";
+  if ($("verdict-text").textContent !== text) $("verdict-text").textContent = text;
+  $("provider-total").textContent = money(a.provider_total);
+  $("ledger-total").textContent = money(a.ledger_total);
+  $("missing").textContent = `${money(a.provider_total - a.ledger_total)} (${num(a.events_missing)} events)`;
+  $("saved").textContent = money(c.duplicate_value);
+
+  html("workers", s.workers.map(w => `<div class="worker ${w.alive ? "" : "dead"}"><b>${w.alive ? "Running" : "Dead"}</b>
+    <span>PID ${w.pid}</span><span>${w.restarts} restart${w.restarts === 1 ? "" : "s"}</span></div>`).join(""));
+  $("killed").textContent = s.killed ? `(${num(s.killed)} lost so far)` : "";
+  html("crashes", s.crashes.slice(-40).reverse().map(x => `<li><time>${clock(x.at)}</time><span>Worker ${x.slot} died: ${esc(x.reason)}</span></li>`).join("")
+    || `<li><span></span><span class="note">No worker has died yet.</span></li>`);
+
+  html("checks", a.checks.map(k => `<li><span class="${k.bad ? "fail" : "ok"}">${k.bad ? "✕ " + num(k.bad) : "✓ Pass"}</span><span>${esc(k.title)}</span></li>`).join(""));
+  $("audit-note").textContent = `Recomputed from raw entries in ${a.took_ms} ms, at ${clock(a.at)}.`;
+  html("accounts", a.accounts.map(x => `<tr><td>${esc(account(x.id))}</td><td class="num">${money(x.debit)}</td><td class="num">${money(x.credit)}</td></tr>`).join(""));
+  const sum = k => a.accounts.reduce((t, x) => t + x[k], 0);
+  html("totals", `<tr><td>Total</td><td class="num">${money(sum("debit"))}</td><td class="num">${money(sum("credit"))}</td></tr>`);
+
+  // Hold still while someone is aiming at a row.
+  if (!$("recent").matches(":hover, :focus-within")) html("recent", s.recent.map(r => `<tr><td><button class="link" data-ref="${esc(r.reference)}">${esc(r.reference)}</button></td><td>${esc(r.kind)}</td><td class="num">${money(r.amount)}</td></tr>`).join("")
+    || `<tr><td colspan="3" class="note">Nothing posted yet.</td></tr>`);
+  html("counts", [["Webhook deliveries", c.deliveries], ["Different events", c.events], ["Duplicates ignored", c.duplicates],
+    ["Arrived before their capture", c.reordered], ["Waiting for a worker", c.waiting], ["Waiting for a capture", c.parked],
+    ["Rejected", c.rejected], ["Repeat requests to the bank", c.bank_repeats]].map(([k, v]) => `<dt>${k}</dt><dd>${num(v)}</dd>`).join(""));
+  chart();
+}
+
+function chart() {
+  if (!last) return;
+  const svg = document.querySelector("#chart svg"), W = svg.clientWidth, H = 190, left = 34, base = 138, top = 8, strip = 164;
+  const data = last.rate, peak = Math.max(10, ...data.map(d => d.n));
+  const unit = 10 ** Math.floor(Math.log10(peak)), max = [1, 2, 5, 10].map(m => m * unit).find(m => m >= peak);
+  const step = (W - left) / data.length, bar = Math.max(1, step - 2), y = n => base - (base - top) * n / max;
+  const deaths = {};
+  for (const x of last.crashes) { const t = Math.floor(new Date(x.at) / 1000); deaths[t] = (deaths[t] || 0) + 1; }
+  let out = "";
+  for (const v of [0, max / 2, max]) out += `<line x1="${left}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
+  data.forEach((d, i) => {
+    const x = left + i * step, h = base - y(d.n), r = Math.min(3, h, bar / 2);
+    if (h > 0) out += `<path d="M${x} ${base}v${-(h - r)}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}v${h - r}z" fill="var(--accent)"/>`;
+    if (deaths[d.at]) out += `<path d="M${x + bar / 2 - 3.5} ${strip - 3.5}l7 7m0 -7l-7 7" stroke="var(--bad)" stroke-width="2"/>`;
+  });
+  out += `<text x="${left}" y="${H - 4}">60 s ago</text><text x="${W}" y="${H - 4}" text-anchor="end">now</text>`;
+  svg.innerHTML = out; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const hit = Object.keys(deaths).some(t => t >= data[0]?.at);
+  $("chart-note").textContent = hit ? "✕ marks a second in which a worker died." : "";
+  chart.at = px => { const i = Math.floor((px - left) / step), d = data[i];
+    return d && { x: left + i * step + bar / 2, text: `${clock(d.at * 1000)}: ${num(d.n)} posted${deaths[d.at] ? `, ${deaths[d.at]} died` : ""}`, W }; };
+}
+$("chart").onpointermove = e => {
+  const p = chart.at?.(e.clientX - $("chart").getBoundingClientRect().left);
+  $("tip").hidden = !p; if (!p) return;
+  $("tip").textContent = p.text; $("tip").style.left = Math.min(Math.max(p.x, 80), p.W - 80) + "px";
+};
+$("chart").onpointerleave = () => { $("tip").hidden = true; };
+addEventListener("resize", chart);
+
+$("recent").onclick = async e => {
+  const ref = e.target.dataset.ref; if (!ref) return;
+  let body;
+  try {
+    const res = await fetch("/demo/trace/" + encodeURIComponent(ref)), t = await res.json();
+    if (!res.ok) throw new Error(t.error);
+    body = t.events.length ? `<h3>Webhooks received</h3><div class="scroll"><table><thead><tr><th>Event</th><th>Deliveries</th><th>Time to post</th><th class="num">Amount</th></tr></thead><tbody>${
+      t.events.map(v => `<tr><td>${esc(v.kind)}${v.was_parked ? `<br><span class="note">Came before its capture, so it waited</span>` : ""}</td><td>${v.deliveries}</td><td>${
+        v.processed_at ? Math.max(0, new Date(v.processed_at) - new Date(v.received_at)) + " ms" : esc(v.status)}</td><td class="num">${money(v.amount)}</td></tr>`).join("")}</tbody></table></div>` : "";
+    if (t.bank_requests) body += `<p class="note" style="margin-top:14px">The bank was asked ${t.bank_requests} time${t.bank_requests > 1 ? "s" : ""} with one idempotency key, and moved the money at most once.</p>`;
+    let tx = 0;
+    body += `<h3>Ledger entries</h3><div class="scroll"><table><thead><tr><th>Posting</th><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${
+      t.lines.map(l => { const first = l.tx !== tx; tx = l.tx;
+        return `<tr><td>${first ? esc(l.kind) : ""}</td><td>${esc(account(l.account))}</td><td class="num">${l.amount > 0 ? money(l.amount) : ""}</td><td class="num">${l.amount < 0 ? money(-l.amount) : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+  } catch (err) { body = `<p>${esc(err.message)}</p>`; }
+  $("trace-title").textContent = ref; $("trace-body").innerHTML = body; $("trace").showModal();
+};
+$("trace-close").onclick = () => $("trace").close();
+
+const stream = new EventSource("/demo/stream");
+stream.onmessage = e => render(JSON.parse(e.data));
+stream.onerror = () => { $("verdict-text").textContent = "Connection lost. Trying again."; };
+</script>
+</body>
+</html>
