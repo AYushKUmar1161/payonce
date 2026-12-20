@@ -1,0 +1,19 @@
+# Opens the live demo every few minutes so Render's free plan does not put it
+# to sleep. GitHub may start scheduled runs late, and turns schedules off after
+# 60 days without a commit; re-enable it from the Actions tab if that happens.
+name: Keep demo awake
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: keep-awake
+  cancel-in-progress: true
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A sleeping server can take about a minute to wake, so retry for up to three.
+      - run: curl -fsS --retry 6 --retry-delay 20 --retry-all-errors --max-time 90 https://payonce-89oa.onrender.com/healthz
